@@ -1,0 +1,86 @@
+
+
+```{r}
+library(Seurat)
+library(tidyverse)
+
+devtools::load_all()
+
+
+```
+
+```{r}
+#### Preprocessing ####
+pbmc <- readRDS('data/pbmc_20K.rds')
+
+
+```
+
+```{r}
+pbmc <- ScaleData(pbmc, features = rownames(pbmc))
+
+#pbmc <- pbmc[,pbmc@meta.data %>% group_by(predicted_labels_fine) %>% slice_sample(n = 500) %>% pull(barcode)]
+
+rna <- t(pbmc@assays$RNA$scale.data)
+
+rib_mt_genes <- rownames(pbmc)[grep(x=rownames(pbmc), pattern = '(^RP[LS])|(^MT-)')]
+```
+
+
+```{r}
+
+devtools::load_all()
+
+validate_inputs(mat = rna, 
+                starting_panel = rib_mt_genes, 
+                gene_to_test = 's', 
+                labels = pbmc$predicted_labels_fine)
+
+```
+
+```{r}
+
+immune_markers <- immune_markers[immune_markers %in% colnames(rna)]
+pc_scores <- calculate_pca(mat = rna, genes = VariableFeatures(pbmc), dims = 12, scaled = F, use_weighting = 'none')
+nn_result <- FNN::get.knn(pc_scores, k = 50)
+
+dist = calculate_adaptive_threshold(nn_distances = nn_result$nn.dist, pc_scores = pc_scores, method = 'percentile', percentile = 90)
+
+
+test = calculate_neighborhood_sharing(pc_scores = pc_scores, labels = pbmc$predicted_labels_fine, gene_to_test = NULL, k = 50, max_distance = dist)
+
+
+```
+
+
+```{r}
+results <- calculate_percent_sharing(
+  mat = rna,
+  starting_panel = immune_markers,
+  gene_to_test = "FOXP3",
+  labels = pbmc$predicted_labels_fine, k = 5
+)
+
+results
+```
+
+
+```{r}
+devtools::load_all()
+
+
+test_candidate_genes(rna, starting_panel = rib_mt_genes[1:15], 
+                     candidate_genes = VariableFeatures(pbmc)[1:50], 
+                     labels = pbmc$predicted_labels_fine, progress = FALSE, ncores = 1)
+
+```
+
+
+
+
+
+
+
+
+
+
