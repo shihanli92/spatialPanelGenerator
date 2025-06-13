@@ -31,7 +31,9 @@ test_candidate_genes <- function(mat,
                                  density_percentile = 75,
                                  ncores = 1,
                                  progress = TRUE,
-                                 include_baseline = TRUE) {
+                                 include_baseline = TRUE,
+                                 correlation_threshold = 0.9,
+                                 genes_to_select=10) {
 
     # Filter out starting genes from candidate pool
     candidate_genes <- candidate_genes[!candidate_genes %in% starting_panel]
@@ -175,6 +177,19 @@ test_candidate_genes <- function(mat,
     # Create summary of improvements
     improvement_summary <- create_improvement_summary(combined_candidate_results)
 
+
+    candidates = combined_candidate_results %>%
+        dplyr::group_by(label) %>%
+        dplyr::arrange(desc(pct_improvement)) %>%
+        dplyr::slice_head(n=15) %>%
+        dplyr::pull(gene) %>%
+        unique()
+
+    gene_selection_stats = calculate_gene_expression_stats(mat = rna,
+                                    labels = labels,
+                                    candidates = candidates,
+                                    correlation_threshold = correlation_threshold)
+
     # Prepare return object
     results <- list(
         baseline = if(include_baseline) baseline_results else NULL,
@@ -194,7 +209,8 @@ test_candidate_genes <- function(mat,
             )
         )
     )
-
+    results = append(results, gene_selection_stats)
+    results[['selected_genes']] = gene_selection_stats$final_selection %>% dplyr::slice_head(n=genes_to_select) %>% pull(name)
     return(results)
 }
 
