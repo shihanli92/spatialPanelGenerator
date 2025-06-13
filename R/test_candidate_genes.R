@@ -1,21 +1,72 @@
-#' Test candidate genes with baseline comparison
+#' Test candidate genes with baseline comparison and gene selection
+#'
+#' This function evaluates candidate genes by adding them to a starting panel and measuring
+#' improvement in neighborhood sharing. It performs PCA-based dimensionality reduction followed
+#' by k-nearest neighbor analysis to calculate cell type neighborhood sharing percentages.
 #'
 #' @param mat Numeric matrix with genes as columns and cells as rows
-#' @param starting_panel Character vector of baseline genes
-#' @param candidate_genes Character vector of genes to test
-#' @param labels Character/factor vector of cell labels/types
-#' @param dims Integer, number of principal components (default: 12)
-#' @param k Integer, number of nearest neighbors (default: 10)
-#' @param scaled Logical, whether to scale data (default: FALSE)
-#' @param use_weighting Character, PC weighting scheme (default: "none")
-#' @param max_distance Numeric, distance threshold (default: NULL for adaptive)
-#' @param adaptive_method Character, adaptive threshold method (default: "percentile")
-#' @param percentile Numeric, percentile for adaptive threshold (default: 90)
-#' @param density_percentile Numeric, density percentile (default: 75)
+#' @param starting_panel Character vector of baseline genes to use as foundation
+#' @param candidate_genes Character vector of genes to test for improvement
+#' @param labels Character/factor vector of cell labels/types for neighborhood analysis
+#' @param dims Integer, number of principal components to calculate (default: 12)
+#' @param k Integer, number of nearest neighbors to find (default: 10)
+#' @param scaled Logical, whether to scale the data during PCA (default: FALSE)
+#' @param use_weighting Character, PC weighting scheme based on explained variance.
+#'   Options: "none", "linear", "sqrt", "variance", "log" (default: "none")
+#' @param max_distance Numeric, distance threshold for neighbor filtering (default: NULL for adaptive)
+#' @param adaptive_method Character, method for adaptive threshold calculation (default: "percentile")
+#' @param percentile Numeric, percentile for adaptive threshold calculation (default: 90)
+#' @param density_percentile Numeric, density percentile for threshold calculation (default: 75)
 #' @param ncores Integer, number of cores for parallel processing (default: 1)
-#' @param progress Logical, show progress bar (default: TRUE)
-#' @param include_baseline Logical, whether to include baseline results (default: TRUE)
-#' @return List containing baseline results and candidate gene results with improvement metrics
+#' @param progress Logical, show progress bar during testing (default: TRUE)
+#' @param include_baseline Logical, whether to include baseline results in output (default: TRUE)
+#' @param correlation_threshold Numeric, correlation threshold for gene filtering during selection (default: 0.9)
+#' @param genes_to_select Integer, number of top genes to select for final panel (default: 10)
+#'
+#' @return List containing:
+#'   \itemize{
+#'     \item baseline: Baseline results (if include_baseline = TRUE)
+#'     \item candidate_results: Results for all tested candidate genes with improvement metrics
+#'     \item improvement_summary: Summary statistics of improvements by gene
+#'     \item selected_genes: Top genes selected based on performance and correlation filtering
+#'     \item metadata: Analysis metadata including parameters and timing
+#'     \item Additional gene selection statistics from calculate_gene_expression_stats
+#'   }
+#'
+#' @details
+#' The function performs the following steps:
+#' 1. Validates inputs and filters matrix to relevant genes
+#' 2. Calculates baseline neighborhood sharing with starting panel
+#' 3. Tests each candidate gene by adding it to the starting panel
+#' 4. Calculates improvement metrics compared to baseline
+#' 5. Performs gene selection based on top performers per cell type
+#' 6. Applies correlation filtering and expression statistics
+#' 7. Returns comprehensive results including selected gene panel
+#'
+#' @examples
+#' \dontrun{
+#' # Basic usage
+#' results <- test_candidate_genes(
+#'   mat = expression_matrix,
+#'   starting_panel = c("CD3D", "CD4", "CD8A"),
+#'   candidate_genes = variable_genes,
+#'   labels = cell_types
+#' )
+#'
+#' # With parallel processing and custom parameters
+#' results <- test_candidate_genes(
+#'   mat = expression_matrix,
+#'   starting_panel = immune_genes,
+#'   candidate_genes = candidate_list,
+#'   labels = cell_labels,
+#'   dims = 15,
+#'   k = 15,
+#'   ncores = 4,
+#'   correlation_threshold = 0.85,
+#'   genes_to_select = 20
+#' )
+#' }
+#'
 #' @export
 test_candidate_genes <- function(mat,
                                  starting_panel,
@@ -210,7 +261,11 @@ test_candidate_genes <- function(mat,
         )
     )
     results = append(results, gene_selection_stats)
-    results[['selected_genes']] = gene_selection_stats$final_selection %>% dplyr::slice_head(n=genes_to_select) %>% pull(name)
+
+    results[['selected_genes']] = gene_selection_stats$final_selection %>%
+        dplyr::slice_head(n=genes_to_select) %>%
+        pull(name)
+
     return(results)
 }
 
