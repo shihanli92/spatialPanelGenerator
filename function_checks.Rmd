@@ -24,6 +24,8 @@ pbmc <- ScaleData(pbmc, features = rownames(pbmc))
 #pbmc <- pbmc[,pbmc@meta.data %>% group_by(predicted_labels_fine) %>% slice_sample(n = 500) %>% pull(barcode)]
 
 rna <- t(pbmc@assays$RNA$scale.data)
+norm_counts <- t(pbmc@assays$RNA$data)
+
 
 rib_mt_genes <- rownames(pbmc)[grep(x=rownames(pbmc), pattern = '(^RP[LS])|(^MT-)')]
 ```
@@ -38,7 +40,7 @@ immune_genes <- c("CD3D", "CD3E", "CD4", "CD8A", "CD8B", "CCR7", "SELL", "FOXP3"
   "CD1C", "CLEC10A", "IRF4", "IRF8", "HLA-DRA", "HLA-DPB1", "TCL1A", "CD27", "CXCR5", 
   "CXCR3", "ITGAX", "IL7R", "MKI67", "STMN1", "TCF7", "LEF1", "GZMK", "TBX21", "EOMES", 'NKG7')
 
-validate_inputs(mat = rna, 
+validate_inputs(mat = norm_counts, 
                 starting_panel = immune_genes, 
                 gene_to_test = NULL, 
                 labels = pbmc$predicted_labels_fine)
@@ -48,7 +50,7 @@ validate_inputs(mat = rna,
 
 ```{r}
 results <- calculate_percent_sharing(
-  mat = rna,
+  mat = norm_counts,
   starting_panel = immune_markers,
   gene_to_test = "FOXP3",
   labels = pbmc$predicted_labels_fine, k = 5
@@ -99,6 +101,350 @@ z = calculate_percent_expression(mat = rna,
 
 z
 ```
+
+
+
+
+
+
+
+
+
+
+
+
+
+#### Temp storage
+
+```{r}
+
+
+##' PCA and NN functions
+##'
+##' Constructing PCA space and drawing NN graph using genes of interest
+##' @return neighbourhood percentage connection matrix
+
+#calculate_percent_sharing = function(mat = mat, 
+#                                     starting_panel = c(), 
+#                                     gene_to_test = NULL, 
+#                                     labels = NULL, 
+#                                     dims = 12,
+#                                     k = 10, 
+#                                     scaled=F){
+#    
+#    # Concat starting panel with single gene
+#    genes = c(starting_panel, gene_to_test)
+#    # Adjust matrix base if necessary and calculate PCs
+#    pc_mat <- RSpectra::svds(A = mat[,genes], k = dims, scale=scaled)
+#    pc_mat <- pc_mat$u %*% diag(pc_mat$d)
+#    
+#    # Calculate Neighbours
+#    nn = FNN::get.knn(pc_mat, k = k)
+#    
+#    nn_mat = nn$nn.index
+#    n <- nrow(nn_mat)
+#    k <- ncol(nn_mat)
+#    
+#    # Count number of shared neighbors exist
+#    shared <- mapply(function(i, neighbors) {sum(labels[neighbors] == labels[i])}, 
+#                     i = 1:n, 
+#                     neighbors = split(nn_mat, row(nn_mat)))
+#    
+#    percent_shared <- (shared / k) * 100
+#    summary = data.frame(label=labels,
+#                         percent_shared = percent_shared, 
+#                         gene=ifelse(length(gene_to_test) == 0,'', gene_to_test))
+#    #return(summary)
+#    return(summary %>% 
+#               group_by(label, gene) %>% 
+#               summarise(pct = mean(percent_shared)) %>% 
+#               group_by(gene) %>% 
+#               mutate(avg = mean(pct)))
+#    
+#}
+#
+#
+#
+#run_gene_selection <- function(mat,
+#                               candidate_genes,
+#                               starting_panel=NULL,
+#                               labels=NULL,
+#                               dims=12, 
+#                               k=10, 
+#                               scaled=F, rounds = 5, ncores=8, keep=5,
+#                               remove_starting_panel=T){
+#    
+#    pb <- progress::progress_bar$new(
+#        format = "Round :what [:bar] :percent",
+#        clear = FALSE, total = rounds, width = 60)
+#    
+#    pb$tick(0,tokens = list(what = "0"))
+#    # calculate percentages without 
+#    # dataframe with all each gene test over each round
+#    all_data = list()
+#    # dataframe containing new percentage with selected gene
+#    selected_df = list()
+#    init_dim=dims # remmeber user dim input
+#    dims = ifelse(dims > 0.25 * length(starting_panel), 
+#                  ceiling( 0.25 * length(starting_panel)), 
+#                  init_dim)
+#
+#    init_gene = calculate_percent_sharing(mat = mat, starting_panel = starting_panel, 
+#                                          gene_to_test = NULL, labels = labels, 
+#                                          dims = dims, scaled = scaled) %>% 
+#        pivot_wider(id_cols = c(gene,avg), 
+#                    names_from = 'label', 
+#                    values_from = 'pct') %>% mutate(round=0)
+#
+#    all_data[[1]] = init_gene
+#    selected_df[[1]] = init_gene
+#    true_starting_genes <- starting_panel
+#    if(remove_starting_panel == F){
+#        
+#        true_starting_genes <- c()
+#    }
+#        for(i in 1:rounds){
+#        
+#        dims = ifelse(dims > 0.25 * length(starting_panel), 
+#                      ceiling( 0.25 * length(starting_panel)), 
+#                      init_dim)
+#
+#        start_time = Sys.time()
+#        genes_round = candidate_genes %>% parallel::mclapply(function(x){
+#            calculate_percent_sharing(mat = mat, starting_panel = starting_panel, 
+#                                      gene_to_test = x, labels = labels, 
+#                                      dims = dims, scaled = scaled)}, mc.cores = ncores)
+#        #print(genes_round)
+#        df =do.call(rbind, genes_round) %>% 
+#            pivot_wider(id_cols = c(gene,avg), 
+#                        names_from = 'label', values_from = 'pct') %>% mutate(round = i)
+#        all_data[[i+1]] = df
+#        
+#        test = rbind(init_gene, df)
+#        
+#        z = test %>% pivot_longer(-c('gene', 'round'))
+#        z = left_join(z[z$round == i, c('name', 'value', 'gene', 'round')], 
+#                      z[z$round == i-1, c('name', 'value')], by = c('name'), suffix = c('', '_init'))
+#        z$diff <- z$value - z$value_init
+#        #print(z %>% group_by(round, name) %>% slice_max(diff, n = 1, with_ties = F))
+#        selected_gene = z %>% 
+#            group_by(round, name) %>% 
+#            slice_max(diff, n = 1, with_ties = F) %>% 
+#            group_by(gene, name) %>% slice_max(diff, n = 1, with_ties = F) %>% 
+#            arrange(desc(diff)) %>% pull(gene)
+#        selected_gene = selected_gene[1:keep]
+#
+#        starting_panel = c(starting_panel, selected_gene)
+#        candidate_genes = candidate_genes[!candidate_genes %in% selected_gene]
+#        
+#        # remove starting panel cells if inputted genes are not user defined. 
+#        if(length(starting_panel) > (2 * length(true_starting_genes))){
+#            if(length(true_starting_genes) > 0){
+#                print('deleting initial panel')
+#                }
+#            starting_panel <- starting_panel[!starting_panel %in% true_starting_genes]
+#            true_starting_genes <- c()
+#        }
+#        
+#        init_gene = calculate_percent_sharing(mat = mat, starting_panel = starting_panel, 
+#                                              gene_to_test = NULL, labels = labels, 
+#                                              dims = dims, scaled = scaled) %>% 
+#            pivot_wider(id_cols = c(gene,avg), 
+#                        names_from = 'label', 
+#                        values_from = 'pct') %>% mutate(round=i, gene='')
+#        selected_df[[i+1]] = init_gene
+#        pb$tick(tokens = list(what = i))
+#        Sys.sleep(1 / rounds)
+#    }
+#    
+#    
+#    
+#
+#    
+#    list('allGenes'=do.call(rbind,all_data),
+#         'selectedGenes' = do.call(rbind,selected_df),
+#         'panel' = starting_panel)
+#    
+#}
+
+
+```
+
+```{r}
+##' Test multiple candidate genes in parallel
+##'
+##' @param mat Numeric matrix with genes as columns and cells as rows
+##' @param starting_panel Character vector of baseline genes
+##' @param candidate_genes Character vector of genes to test
+##' @param labels Character/factor vector of cell labels/types
+##' @param dims Integer, number of principal components (default: 12)
+##' @param k Integer, number of nearest neighbors (default: 10)
+##' @param scaled Logical, whether to scale data (default: FALSE)
+##' @param use_weighting Character, PC weighting scheme (default: "none")
+##' @param max_distance Numeric, distance threshold (default: NULL for adaptive)
+##' @param adaptive_method Character, adaptive threshold method (default: "percentile")
+##' @param percentile Numeric, percentile for adaptive threshold (default: 90)
+##' @param density_percentile Numeric, density percentile (default: 75)
+##' @param ncores Integer, number of cores for parallel processing (default: 1)
+##' @param progress Logical, show progress bar (default: TRUE)
+##' @return Data frame with results for all tested genes
+#test_candidate_genes <- function(mat,
+#                                 starting_panel,
+#                                 candidate_genes,
+#                                 labels,
+#                                 dims = 12,
+#                                 k = 10,
+#                                 scaled = FALSE,
+#                                 use_weighting = "none",
+#                                 max_distance = NULL,
+#                                 adaptive_method = "percentile",
+#                                 percentile = 90,
+#                                 density_percentile = 75,
+#                                 ncores = 1,
+#                                 progress = TRUE) {
+#
+#    # Validate inputs
+#    if (length(candidate_genes) == 0) {
+#        stop("candidate_genes cannot be empty")
+#    }
+#
+#    # Pre-filter matrix to only contain relevant genes
+#    all_relevant_genes <- unique(c(starting_panel, candidate_genes))
+#    available_genes <- all_relevant_genes[all_relevant_genes %in% colnames(mat)]
+#
+#    if (length(available_genes) == 0) {
+#        stop("No genes from starting_panel or candidate_genes found in matrix columns")
+#    }
+#
+#    # Create filtered matrix - much smaller for parallel processing
+#    filtered_mat <- mat[, available_genes, drop = FALSE]
+#
+#    # Update gene lists to only include available genes
+#    available_starting <- starting_panel[starting_panel %in% colnames(filtered_mat)]
+#    available_candidates <- candidate_genes[candidate_genes %in% colnames(filtered_mat)]
+#
+#    if (length(available_starting) == 0) {
+#        stop("No starting_panel genes found in matrix columns")
+#    }
+#
+#    if (length(available_candidates) == 0) {
+#        stop("No candidate_genes found in matrix columns")
+#    }
+#
+#    # Report filtering results
+#    n_missing_starting <- length(starting_panel) - length(available_starting)
+#    n_missing_candidates <- length(candidate_genes) - length(available_candidates)
+#
+#    if (n_missing_starting > 0) {
+#        warning(paste(n_missing_starting, "starting_panel genes not found in matrix"))
+#    }
+#
+#    if (n_missing_candidates > 0) {
+#        warning(paste(n_missing_candidates, "candidate_genes not found in matrix"))
+#    }
+#
+#    message(paste("Matrix filtered from", ncol(mat), "to", ncol(filtered_mat), "genes"))
+#    message(paste("Memory reduction: ~", round((1 - ncol(filtered_mat)/ncol(mat)) * 100, 1), "%"))
+#
+#    # Check if parallel processing is requested and available
+#    use_parallel <- ncores > 1 && requireNamespace("parallel", quietly = TRUE)
+#
+#    if (ncores > 1 && !use_parallel) {
+#        warning("parallel package not available or ncores = 1, using sequential processing")
+#        ncores <- 1
+#    }
+#
+#    # Set up progress bar if requested
+#    if (progress && requireNamespace("progress", quietly = TRUE)) {
+#        pb <- progress::progress_bar$new(
+#            format = "Testing genes [:bar] :percent (:current/:total) ETA: :eta",
+#            clear = FALSE,
+#            total = length(candidate_genes),
+#            width = 60
+#        )
+#        pb$tick(0)
+#    } else {
+#        pb <- NULL
+#    }
+#
+#    # Define function to test a single gene (uses filtered matrix)
+#    test_single_gene <- function(gene_to_test) {
+#        tryCatch({
+#            result <- calculate_percent_sharing(
+#                mat = filtered_mat,  # Use filtered matrix instead of full matrix
+#                starting_panel = available_starting,
+#                gene_to_test = gene_to_test,
+#                labels = labels,
+#                dims = dims,
+#                k = k,
+#                scaled = scaled,
+#                use_weighting = use_weighting,
+#                max_distance = max_distance,
+#                adaptive_method = adaptive_method,
+#                percentile = percentile,
+#                density_percentile = density_percentile
+#            )
+#
+#            # Update progress bar if available (only works in sequential mode)
+#            if (!is.null(pb) && ncores == 1) {
+#                pb$tick()
+#            }
+#
+#            return(result)
+#
+#        }, error = function(e) {
+#            warning(paste("Error testing gene", gene_to_test, ":", e$message))
+#            return(NULL)
+#        })
+#    }
+#
+#    # Run gene testing (parallel or sequential)
+#    if (use_parallel) {
+#        message(paste("Testing", length(available_candidates), "genes using", ncores, "cores"))
+#
+#        gene_results <- parallel::mclapply(
+#            available_candidates,  # Use available candidates only
+#            test_single_gene,
+#            mc.cores = ncores,
+#            mc.silent = FALSE
+#        )
+#
+#    } else {
+#        message(paste("Testing", length(available_candidates), "genes sequentially"))
+#
+#        gene_results <- lapply(available_candidates, test_single_gene)  # Use available candidates only
+#    }
+#
+#    # Filter out failed results and combine
+#    successful_results <- gene_results[!sapply(gene_results, is.null)]
+#
+#    if (length(successful_results) == 0) {
+#        stop("No genes were successfully tested")
+#    }
+#
+#    # Combine all results
+#    combined_results <- do.call(rbind, successful_results)
+#
+#    # Add metadata about the test
+#    combined_results$round <- 1  # Can be modified for iterative selection
+#    combined_results$n_starting_genes <- length(starting_panel)
+#    combined_results$test_timestamp <- Sys.time()
+#
+#    # Report summary
+#    n_failed <- length(available_candidates) - length(successful_results)
+#    if (n_failed > 0) {
+#        warning(paste(n_failed, "genes failed testing"))
+#    }
+#
+#    message(paste("Successfully tested", length(successful_results), "out of",
+#                  length(available_candidates), "available candidate genes"))
+#
+#    return(combined_results)
+#}
+
+
+```
+
 
 
 
