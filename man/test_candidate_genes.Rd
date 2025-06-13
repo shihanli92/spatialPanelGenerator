@@ -2,7 +2,7 @@
 % Please edit documentation in R/test_candidate_genes.R
 \name{test_candidate_genes}
 \alias{test_candidate_genes}
-\title{Test candidate genes with baseline comparison}
+\title{Test candidate genes with baseline comparison and gene selection}
 \usage{
 test_candidate_genes(
   mat,
@@ -19,43 +19,95 @@ test_candidate_genes(
   density_percentile = 75,
   ncores = 1,
   progress = TRUE,
-  include_baseline = TRUE
+  include_baseline = TRUE,
+  correlation_threshold = 0.9,
+  genes_to_select = 10
 )
 }
 \arguments{
 \item{mat}{Numeric matrix with genes as columns and cells as rows}
 
-\item{starting_panel}{Character vector of baseline genes}
+\item{starting_panel}{Character vector of baseline genes to use as foundation}
 
-\item{candidate_genes}{Character vector of genes to test}
+\item{candidate_genes}{Character vector of genes to test for improvement}
 
-\item{labels}{Character/factor vector of cell labels/types}
+\item{labels}{Character/factor vector of cell labels/types for neighborhood analysis}
 
-\item{dims}{Integer, number of principal components (default: 12)}
+\item{dims}{Integer, number of principal components to calculate (default: 12)}
 
-\item{k}{Integer, number of nearest neighbors (default: 10)}
+\item{k}{Integer, number of nearest neighbors to find (default: 10)}
 
-\item{scaled}{Logical, whether to scale data (default: FALSE)}
+\item{scaled}{Logical, whether to scale the data during PCA (default: FALSE)}
 
-\item{use_weighting}{Character, PC weighting scheme (default: "none")}
+\item{use_weighting}{Character, PC weighting scheme based on explained variance.
+Options: "none", "linear", "sqrt", "variance", "log" (default: "none")}
 
-\item{max_distance}{Numeric, distance threshold (default: NULL for adaptive)}
+\item{max_distance}{Numeric, distance threshold for neighbor filtering (default: NULL for adaptive)}
 
-\item{adaptive_method}{Character, adaptive threshold method (default: "percentile")}
+\item{adaptive_method}{Character, method for adaptive threshold calculation (default: "percentile")}
 
-\item{percentile}{Numeric, percentile for adaptive threshold (default: 90)}
+\item{percentile}{Numeric, percentile for adaptive threshold calculation (default: 90)}
 
-\item{density_percentile}{Numeric, density percentile (default: 75)}
+\item{density_percentile}{Numeric, density percentile for threshold calculation (default: 75)}
 
 \item{ncores}{Integer, number of cores for parallel processing (default: 1)}
 
-\item{progress}{Logical, show progress bar (default: TRUE)}
+\item{progress}{Logical, show progress bar during testing (default: TRUE)}
 
-\item{include_baseline}{Logical, whether to include baseline results (default: TRUE)}
+\item{include_baseline}{Logical, whether to include baseline results in output (default: TRUE)}
+
+\item{correlation_threshold}{Numeric, correlation threshold for gene filtering during selection (default: 0.9)}
+
+\item{genes_to_select}{Integer, number of top genes to select for final panel (default: 10)}
 }
 \value{
-List containing baseline results and candidate gene results with improvement metrics
+List containing:
+  \itemize{
+    \item baseline: Baseline results (if include_baseline = TRUE)
+    \item candidate_results: Results for all tested candidate genes with improvement metrics
+    \item improvement_summary: Summary statistics of improvements by gene
+    \item selected_genes: Top genes selected based on performance and correlation filtering
+    \item metadata: Analysis metadata including parameters and timing
+    \item Additional gene selection statistics from calculate_gene_expression_stats
+  }
 }
 \description{
-Test candidate genes with baseline comparison
+This function evaluates candidate genes by adding them to a starting panel and measuring
+improvement in neighborhood sharing. It performs PCA-based dimensionality reduction followed
+by k-nearest neighbor analysis to calculate cell type neighborhood sharing percentages.
+}
+\details{
+The function performs the following steps:
+1. Validates inputs and filters matrix to relevant genes
+2. Calculates baseline neighborhood sharing with starting panel
+3. Tests each candidate gene by adding it to the starting panel
+4. Calculates improvement metrics compared to baseline
+5. Performs gene selection based on top performers per cell type
+6. Applies correlation filtering and expression statistics
+7. Returns comprehensive results including selected gene panel
+}
+\examples{
+\dontrun{
+# Basic usage
+results <- test_candidate_genes(
+  mat = expression_matrix,
+  starting_panel = c("CD3D", "CD4", "CD8A"),
+  candidate_genes = variable_genes,
+  labels = cell_types
+)
+
+# With parallel processing and custom parameters
+results <- test_candidate_genes(
+  mat = expression_matrix,
+  starting_panel = immune_genes,
+  candidate_genes = candidate_list,
+  labels = cell_labels,
+  dims = 15,
+  k = 15,
+  ncores = 4,
+  correlation_threshold = 0.85,
+  genes_to_select = 20
+)
+}
+
 }
