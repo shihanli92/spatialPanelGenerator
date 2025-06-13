@@ -63,17 +63,41 @@ devtools::load_all()
 
 
 test_candidate_genes(rna, starting_panel = immune_genes[1:15], 
-                     candidate_genes = VariableFeatures(pbmc)[1:20], 
+                     candidate_genes = VariableFeatures(pbmc)[1:1000], 
                      labels = pbmc$predicted_labels_fine, progress = T, 
-                     ncores = 1, k = 20, adaptive_method = 'density',
+                     ncores = 8, k = 20, adaptive_method = 'density',
                      density_percentile = 50) -> check
 
-check$candidate_results %>% ggplot(aes(x=label, y=median_valid_neighbors)) + geom_jitter() + theme_bw() + theme(axis.text.x = element_text(angle=60, hjust=1)) + xlab('')
+
+check$improvement_summary %>% view()
 ```
 
 ```{r}
+mRMRe::mim()
+labels = factor(pbmc$predicted_labels_finebest)
+z <- mRMRe::mRMR.data(data = data.frame(cbind(labels,rna[,immune_genes])))
 
-devtools::load_all()
+mRMRe::mim(z)
+
+```
+```{r}
+
+
+
+```
+
+
+```{r}
+
+
+
+z = calculate_percent_expression(mat = rna, 
+                                 labels = pbmc@meta.data$predicted_labels_finebest, 
+                                 selected_genes = immune_genes, 
+                                 scaled = T)
+    #%>% mutate(freq = count/length( pbmc@meta.data$predicted_labels_finebest))
+
+z
 ```
 
 
