@@ -43,7 +43,7 @@ immune_genes <- c("CD3D", "CD3E", "CD4", "CD8A", "CD8B", "CCR7", "SELL", "FOXP3"
 validate_inputs(mat = norm_counts, 
                 starting_panel = immune_genes, 
                 gene_to_test = NULL, 
-                labels = pbmc$predicted_labels_fine)
+                labels = pbmc$predicted_labels_finebest)
 
 ```
 
@@ -51,9 +51,9 @@ validate_inputs(mat = norm_counts,
 ```{r}
 results <- calculate_percent_sharing(
   mat = norm_counts,
-  starting_panel = immune_markers,
-  gene_to_test = "FOXP3",
-  labels = pbmc$predicted_labels_fine, k = 5
+  starting_panel = immune_genes,
+  gene_to_test = "TOX",
+  labels = pbmc$predicted_labels_finebest, k = 5
 )
 
 results
@@ -74,14 +74,7 @@ test_candidate_genes(rna, starting_panel = immune_genes[1:15],
 check$improvement_summary %>% view()
 ```
 
-```{r}
-mRMRe::mim()
-labels = factor(pbmc$predicted_labels_finebest)
-z <- mRMRe::mRMR.data(data = data.frame(cbind(labels,rna[,immune_genes])))
 
-mRMRe::mim(z)
-
-```
 ```{r}
 
 
@@ -90,8 +83,6 @@ mRMRe::mim(z)
 
 
 ```{r}
-
-
 
 z = calculate_percent_expression(mat = rna, 
                                  labels = pbmc@meta.data$predicted_labels_finebest, 
