@@ -2,8 +2,7 @@ Package: spatialPanelGenerator
 Type: Package
 Title: What the Package Does (Title Case)
 Version: 0.1.0
-Author: Justine Seow and Shihan Li
-Maintainer: The package maintainer <yourself@somewhere.net>
+Author: Justine Seow <> and Shihan Li <shihan.li@unimelb.edu.au>
 Description: This package provides tools for generating optimized gene panels for probe based spatial 
     analysis using principal component analysis (PCA) and k-nearest neighbor (k-NN) 
     neighborhood sharing analysis. The package evaluates candidate genes based on their ability to 
