@@ -3,6 +3,7 @@
 export(aggregate_sharing_results)
 export(analyze_with_supercells)
 export(calculate_adaptive_threshold)
+export(calculate_gene_expression_stats)
 export(calculate_neighborhood_sharing)
 export(calculate_pca)
 export(calculate_percent_expression)

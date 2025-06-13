@@ -15,18 +15,15 @@ devtools::load_all()
 #### Preprocessing ####
 pbmc <- readRDS('data/pbmc_20K.rds')
 
-
 ```
 
 ```{r}
 pbmc <- ScaleData(pbmc, features = rownames(pbmc))
-
 #pbmc <- pbmc[,pbmc@meta.data %>% group_by(predicted_labels_fine) %>% slice_sample(n = 500) %>% pull(barcode)]
-
 rna <- t(pbmc@assays$RNA$scale.data)
 norm_counts <- t(pbmc@assays$RNA$data)
 
-
+labels = pbmc@meta.data$predicted_labels_finebest
 rib_mt_genes <- rownames(pbmc)[grep(x=rownames(pbmc), pattern = '(^RP[LS])|(^MT-)')]
 ```
 
@@ -46,51 +43,24 @@ validate_inputs(mat = norm_counts,
                 labels = pbmc$predicted_labels_finebest)
 
 ```
-
-
-```{r}
-results <- calculate_percent_sharing(
-  mat = norm_counts,
-  starting_panel = immune_genes,
-  gene_to_test = "TOX",
-  labels = pbmc$predicted_labels_finebest, k = 5
-)
-
-results
-```
-
-
-```{r}
-devtools::load_all()
-
-
-test_candidate_genes(rna, starting_panel = immune_genes[1:15], 
-                     candidate_genes = VariableFeatures(pbmc)[1:1000], 
-                     labels = pbmc$predicted_labels_fine, progress = T, 
-                     ncores = 8, k = 20, adaptive_method = 'density',
-                     density_percentile = 50) -> check
-
-
-check$improvement_summary %>% view()
-```
-
-
 ```{r}
 
+test_results <- test_candidate_genes(mat = rna,
+                                   starting_panel = sample(immune_genes, size = 15),
+                                   candidate_genes = VariableFeatures(pbmc)[1:100],
+                                   labels = labels,
+                                   dims = 12,
+                                   k = 10,
+                                   ncores = 4,
+                                   progress = TRUE)
 
+candidates = test_results$candidate_results %>% 
+    group_by(label) %>% 
+    arrange(desc(pct_improvement)) %>% 
+    slice_head(n=15) %>% pull(gene) %>% unique() %>% sort()
 
-```
+calculate_gene_expression_stats(mat = rna, labels = labels, candidates = candidates, correlation_threshold = 0.90)
 
-
-```{r}
-
-z = calculate_percent_expression(mat = rna, 
-                                 labels = pbmc@meta.data$predicted_labels_finebest, 
-                                 selected_genes = immune_genes, 
-                                 scaled = T)
-    #%>% mutate(freq = count/length( pbmc@meta.data$predicted_labels_finebest))
-
-z
 ```
 
 
@@ -99,10 +69,26 @@ z
 
 
 
+```{r}
+candidates = check$candidate_results %>% 
+    group_by(label) %>% 
+    arrange(desc(pct_improvement)) %>% 
+    slice_head(n=) %>% pull(gene) %>% unique() %>% sort()
+
+temp = cbind(labels = pbmc@meta.data$predicted_labels_finebest, rna[,candidates]) %>% as.data.frame() %>% pivot_longer(-labels) %>% group_by(labels, name) %>% summarise(mean=mean(as.numeric(value))) 
 
 
 
+ggplot(temp,aes(x=labels, y=mean)) +
+    geom_point(shape=21, fill='#bdbdbd', size=3) + 
+    ggrepel::geom_text_repel(data=temp[temp$mean> 2,], aes(label=name), max.overlaps = 20) + 
+    theme_bw() + theme(axis.text.x = element_text(angle=60, hjust=1)) + ylab('Mean Expression') + xlab('')
+```
 
+```{r}
+z <- calculate_gene_expression_stats(mat = rna, labels = pbmc$predicted_labels_finebest, candidates = candidates, correlation_threshold = )
+
+```
 
 
 #### Temp storage
