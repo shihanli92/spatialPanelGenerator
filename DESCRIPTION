@@ -2,11 +2,25 @@ Package: spatialPanelGenerator
 Type: Package
 Title: What the Package Does (Title Case)
 Version: 0.1.0
-Author: Who wrote it
+Author: Justine Seow and Shihan Li
 Maintainer: The package maintainer <yourself@somewhere.net>
-Description: More about what it does (maybe more than one line)
-    Use four spaces when indenting paragraphs within the Description.
+Description: This package provides tools for generating optimized gene panels for probe based spatial 
+    analysis using principal component analysis (PCA) and k-nearest neighbor (k-NN) 
+    neighborhood sharing analysis. The package evaluates candidate genes based on their ability to 
+    improve cell type neighborhood sharing.
 License: What license is it under?
 Encoding: UTF-8
 LazyData: true
 RoxygenNote: 7.3.2
+Depends: 
+    R (>= 4.0.0)
+Imports:
+    FNN,
+    RSpectra,
+    dplyr,
+    parallel
+Suggests:
+    Seurat,
+    tidyverse,
+    progress,
+    testthat (>= 3.0.0)
