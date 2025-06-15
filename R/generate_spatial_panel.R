@@ -11,7 +11,9 @@ generate_spatial_panel <- function(mat,
                                    starting_panel,
                                    candidate_genes,
                                    panel_size,
-                                   ...) {
+                                   labels,
+                                   ...,
+                                   delete_inital_panel = F) {
 
     # Validate inputs
     if (panel_size <= length(starting_panel)) {
@@ -51,16 +53,28 @@ generate_spatial_panel <- function(mat,
             break
         }
 
+        if (delete_inital_panel == T) {
+
+            if(length(current_panel) >= 2 * length(starting_panel)){
+
+                current_panel <- current_panel[!current_panel %in% starting_panel]
+                delete_inital_panel = F
+
+            }
+        }
+
+
         # Test remaining candidates with current panel
         test_results <- test_candidate_genes(
             mat = mat,
             starting_panel = current_panel,
             candidate_genes = remaining_candidates,
+            labels=labels,
             include_baseline = (iteration == 1),  # Only include baseline on first iteration
             ...
         )
 
-        # Store iteration results
+                # Store iteration results
         iteration_results[[paste0("iteration_", iteration)]] <- test_results
 
         # Get selected genes from test results
@@ -100,15 +114,7 @@ generate_spatial_panel <- function(mat,
     result <- list(
         final_panel = current_panel,
         iteration_results = iteration_results,
-        selection_summary = selection_summary,
-        metadata = list(
-            starting_panel = starting_panel,
-            target_size = panel_size,
-            actual_size = length(current_panel),
-            total_iterations = nrow(selection_summary),
-            genes_added = current_panel[!current_panel %in% starting_panel],
-            timestamp = Sys.time()
-        )
+        selection_summary = selection_summary
     )
 
     return(result)

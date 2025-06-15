@@ -236,7 +236,7 @@ test_candidate_genes <- function(mat,
         dplyr::pull(gene) %>%
         unique()
 
-    gene_selection_stats = calculate_gene_expression_stats(mat = rna,
+    gene_selection_stats = calculate_gene_expression_stats(mat = mat,
                                     labels = labels,
                                     candidates = candidates,
                                     correlation_threshold = correlation_threshold)
