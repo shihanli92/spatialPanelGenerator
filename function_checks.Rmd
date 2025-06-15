@@ -63,6 +63,24 @@ calculate_gene_expression_stats(mat = rna, labels = labels, candidates = candida
 
 ```
 
+```{r}
+devtools::load_all(
+    
+)
+
+final_check <- generate_spatial_panel(mat = rna, 
+                       starting_panel = sample(immune_genes, size = 15),
+                       candidate_genes = VariableFeatures(pbmc)[1:500], 
+                       panel_size = 50, 
+                       labels = labels,                
+                       dims = 12,
+                       k = 10,
+                       ncores = 4,
+                       progress = TRUE,
+                       genes_to_select=10
+                       )
+```
+
 
 
 
